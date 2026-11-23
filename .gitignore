@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+
+# Pruebas y calidad
+.pytest_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+test-results/
+
+# Secretos
+.env
+.env.*
+kubeconfig*
+
+# IDE / SO
+.vscode/
+.idea/
+Thumbs.db
