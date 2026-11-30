@@ -1,11 +1,11 @@
 """Application factory for the Flask application."""
 
-# import os para manejar variables de entorno
 import os
-# importar Flask y jsonify para crear la aplicación y manejar respuestas JSON
+
 from flask import Flask, jsonify
-# importar
+
 from .routes import bp
+
 
 def create_app(config: dict | None = None) -> Flask:
     """Crear y configurar la aplicación Flask."""
@@ -31,6 +31,7 @@ def create_app(config: dict | None = None) -> Flask:
     # Definir una función para manejar errores 404 y devolver una respuesta JSON
     def not_found(_error):
         # Devolver una respuesta JSON con un mensaje de error y un código de estado 404
-        return jsonify(error="Not found"), 404
+        return jsonify(error="not found"), 404
+
     # Devolver la aplicación Flask configurada
     return app

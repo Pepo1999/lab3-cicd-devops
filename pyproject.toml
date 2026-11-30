@@ -1,0 +1,92 @@
+# =============================================================================
+# pyproject.toml - Archivo central de configuración del proyecto
+# Formato TOML: [secciones] y pares clave = valor.
+# Lo leen pytest, coverage y ruff, así tu PC, GitHub Actions y Jenkins
+# usan exactamente las mismas reglas.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# [project] Metadatos del proyecto (estándar PEP 621)
+# -----------------------------------------------------------------------------
+[project]
+# Nombre identificador del proyecto (el mismo del repositorio)
+name = "lab3-cicd-devops"
+# Versión semántica: MAYOR.MENOR.PARCHE
+version = "1.0.0"
+# Descripción corta de qué es el proyecto
+description = "Aplicación web Flask para el laboratorio de pipelines CI/CD"
+# Versión mínima de Python soportada (por la sintaxis "dict | None" del código)
+requires-python = ">=3.11"
+
+# -----------------------------------------------------------------------------
+# [tool.pytest.ini_options] Configuración de pytest (ejecutor de pruebas)
+# -----------------------------------------------------------------------------
+[tool.pytest.ini_options]
+# Agrega "src" a la ruta de búsqueda de módulos, para que "from app import ..."
+# funcione en las pruebas (el mismo problema que resolviste con wsgi.py)
+pythonpath = ["src"]
+# Carpeta donde pytest busca archivos de prueba (test_*.py)
+testpaths = ["tests"]
+# Opciones que se agregan siempre al ejecutar "pytest":
+#   -ra             -> al final, muestra un resumen de las pruebas que no pasaron
+#                      (fallidas, omitidas, errores) con su motivo
+#   --strict-markers-> falla si usas un marcador (@pytest.mark.xxx) no registrado;
+#                      evita que un typo haga que una prueba se ignore sin aviso
+addopts = "-ra --strict-markers"
+
+# -----------------------------------------------------------------------------
+# [tool.coverage.run] Cómo se MIDE la cobertura (pytest-cov usa coverage.py)
+# -----------------------------------------------------------------------------
+[tool.coverage.run]
+# Solo mide el código de "src" (no las pruebas ni librerías externas)
+source = ["src"]
+# Cobertura de ramas: además de las líneas, verifica que se prueben ambos caminos
+# de cada if/else (p. ej., título válido Y título vacío)
+branch = true
+
+# -----------------------------------------------------------------------------
+# [tool.coverage.report] Cómo se REPORTA y evalúa la cobertura
+# -----------------------------------------------------------------------------
+[tool.coverage.report]
+# Muestra los números de línea que ninguna prueba ejecutó (columna "Missing")
+show_missing = true
+# Quality gate: si la cobertura total es menor al 80 %, el comando falla
+# (código de salida != 0) y la CI marca el pipeline en rojo
+fail_under = 80
+# Excluye wsgi.py de la medición: solo arranca el servidor, no tiene lógica
+# que probar, y bajaría el porcentaje artificialmente
+omit = ["src/wsgi.py"]
+
+# -----------------------------------------------------------------------------
+# [tool.ruff] Configuración general de Ruff (linter + formateador)
+# -----------------------------------------------------------------------------
+[tool.ruff]
+# Largo máximo de línea; más allá Ruff reporta error E501 y el formateador la corta
+line-length = 100
+# Versión de Python objetivo: Ruff sugiere sintaxis válida para 3.11 en adelante
+target-version = "py311"
+# Carpetas con código propio; Ruff las usa para ordenar imports, separando
+# librerías externas (flask) de módulos propios (app)
+src = ["src", "tests"]
+
+# -----------------------------------------------------------------------------
+# [tool.ruff.lint] Qué familias de reglas se revisan
+# -----------------------------------------------------------------------------
+[tool.ruff.lint]
+# E  -> pycodestyle errores: estilo PEP 8 (espacios, indentación, largo de línea)
+# W  -> pycodestyle advertencias: espacios sobrantes, líneas en blanco al final
+# F  -> Pyflakes: errores reales (imports sin usar, variables no definidas)
+# I  -> isort: orden de los imports (estándar, externos, propios)
+# B  -> flake8-bugbear: bugs comunes (p. ej., listas mutables como argumento por defecto)
+# UP -> pyupgrade: moderniza la sintaxis (p. ej., "Optional[dict]" -> "dict | None")
+# S  -> flake8-bandit: seguridad (contraseñas en el código, eval, binding 0.0.0.0, etc.)
+select = ["E", "W", "F", "I", "B", "UP", "S"]
+
+# -----------------------------------------------------------------------------
+# [tool.ruff.lint.per-file-ignores] Excepciones por archivo o carpeta
+# -----------------------------------------------------------------------------
+[tool.ruff.lint.per-file-ignores]
+# En tests/ se desactiva S101 ("uso de assert"). Bandit lo marca porque Python
+# elimina los assert con la opción -O, lo cual es riesgoso en código de producción;
+# pero en pruebas, assert es justamente la forma correcta de verificar
+"tests/**" = ["S101"]

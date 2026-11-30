@@ -10,27 +10,32 @@ from flask import Blueprint, current_app, jsonify, request
 # Define un blueprint llamado "main" para agrupar las rutas de la aplicación
 bp = Blueprint("main", __name__)
 
+
 def _tasks() -> list:
     """Devuelve la lista de tareas almacenadas en la aplicación Flask."""
     return current_app.extensions["tasks"]
 
+
 @bp.get("/")
 def index():
+    """Página de inicio de la aplicación Flask de lab3-cicd-devops."""
     return jsonify(
-        """Página de inicio de la aplicación Flask de lab3-cicd-devops""",
         message="Bienvenido a la aplicación Flask de lab3-cicd-devops",
-        docs=["/health", "/ready", "api/v1/info", "api/v1/tasks"],
+        docs=["/health", "/ready", "/api/v1/info", "/api/v1/tasks"],
     )
+
 
 @bp.get("/health")
 def health():
     """Devuelve el estado de salud de la aplicación Flask."""
     return jsonify(status="ok"), 200
 
+
 @bp.get("/ready")
 def ready():
     """Devuelve el estado de listo de la aplicación Flask."""
     return jsonify(status="ready"), 200
+
 
 @bp.get("/api/v1/info")
 def info():
@@ -42,9 +47,11 @@ def info():
         environment=cfg["APP_ENV"],
     )
 
+
 @bp.get("/api/v1/tasks")
 def list_tasks():
     return jsonify(tasks=_tasks(), count=len(_tasks()))
+
 
 @bp.post("/api/v1/tasks")
 def create_task():

@@ -1,0 +1,17 @@
+# Despliegue con Docker Compose (target "docker-compose" del Jenkinsfile).
+# Variables inyectadas por Jenkins: IMAGE, IMAGE_TAG, DEPLOY_ENV, HOST_PORT.
+services:
+  app:
+    image: ${IMAGE:-pepo1999/lab3-cicd-devops:dev-latest}
+    environment:
+      APP_ENV: ${DEPLOY_ENV:-dev}
+      APP_VERSION: ${IMAGE_TAG:-dev}
+    ports:
+      - "${HOST_PORT:-8081}:5000"
+    restart: unless-stopped
+    networks:
+      - app-net
+
+networks:
+  app-net:
+    name: lab3-${DEPLOY_ENV:-dev}-net

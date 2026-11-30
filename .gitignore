@@ -19,4 +19,4 @@ kubeconfig*
 # IDE / SO
 .vscode/
 .idea/
-Thumbs.db
+Thumbs.db.coverage.*
