@@ -143,6 +143,8 @@ environment {
     IMAGE_NAME     = "${DOCKERHUB_USER}/${APP_NAME}"
     TRIVY_VERSION  = '0.76.2'
 }
+// En el stage Checkout: env.TARGET_ENV = params.DEPLOY_ENV ?: 'dev'
+// (en el primer build Jenkins aún no exporta los parámetros al shell)
 options {
     timeout(time: 30, unit: 'MINUTES')
     buildDiscarder(logRotator(numToKeepStr: '10'))
@@ -155,7 +157,7 @@ options {
 
 | # | Stage | Implementación | Justificación |
 |---|---|---|---|
-| 1 | **Checkout** | `checkout scm` y tag `BUILD_NUMBER-SHA` | Tag **inmutable y trazable**: cada imagen se vincula a un commit y a un build. Nunca se despliega `latest` |
+| 1 | **Checkout** | `checkout scm`, tag `BUILD_NUMBER-SHA` y copia de parámetros a variables propias (`TARGET_ENV`, `TARGET`) | Tag **inmutable y trazable**: cada imagen se vincula a un commit y a un build. Nunca se despliega `latest` |
 | 2 | **Install & Test** | `docker build --target test` | Revalida en el pipeline de entrega sin depender de Python en el agente; prueba exactamente el contexto que se empaqueta |
 | 3 | **Build Docker Image** | `docker build --target runtime` con tags `<tag>` y `<env>-latest` | Imagen final liviana y no root; la versión se inyecta como `APP_VERSION` |
 | 4 | **Security Scan** | `aquasec/trivy image --severity HIGH,CRITICAL` | *Shift-left security*: nada vulnerable llega al registro. En `prod` usa `--exit-code 1` (bloquea); en dev/qa solo reporta |
@@ -176,7 +178,7 @@ stage('Push to Registry') {
             sh '''
                 echo "$DH_TOKEN" | docker login -u "$DH_USER" --password-stdin
                 docker push ${IMAGE_NAME}:${IMAGE_TAG}
-                docker push ${IMAGE_NAME}:${DEPLOY_ENV}-latest
+                docker push ${IMAGE_NAME}:${TARGET_ENV}-latest
             '''
         }
     }
@@ -186,16 +188,16 @@ stage('Push to Registry') {
 Fragmento del despliegue agnóstico:
 
 ```groovy
-if (params.DEPLOY_TARGET == 'kubernetes') {
+if (env.TARGET == 'kubernetes') {
     withCredentials([file(credentialsId: 'kubeconfig', variable: 'KUBECONFIG')]) {
         sh '''
-            sed "s|IMAGE_PLACEHOLDER|${IMAGE_NAME}:${IMAGE_TAG}|; s|ENV_PLACEHOLDER|${DEPLOY_ENV}|" \
+            sed "s|IMAGE_PLACEHOLDER|${IMAGE_NAME}:${IMAGE_TAG}|; s|ENV_PLACEHOLDER|${TARGET_ENV}|" \
               k8s/deployment.yaml | kubectl apply -n ${K8S_NAMESPACE} -f -
             kubectl rollout status deployment/${APP_NAME} -n ${K8S_NAMESPACE} --timeout=120s
         '''
     }
 } else {
-    sh 'IMAGE=${IMAGE_NAME}:${IMAGE_TAG} docker compose -p lab3-${DEPLOY_ENV} up -d'
+    sh 'IMAGE=${IMAGE_NAME}:${IMAGE_TAG} DEPLOY_ENV=${TARGET_ENV} docker compose -p lab3-${TARGET_ENV} up -d'
 }
 ```
 
