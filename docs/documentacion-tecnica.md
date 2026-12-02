@@ -234,19 +234,22 @@ Principios: no hay secretos en Git (`.gitignore` excluye `.env`, `kubeconfig*` y
 **9.3 GitHub Actions: detalle del job de pruebas con cobertura y artefactos**
 ![Captura - GitHub Actions tests y artefactos](img/03-gha-tests.png)
 
-**9.4 Jenkins: configuración del pipeline job (Pipeline script from SCM)**
+**9.4 GitHub Actions: Pull Request con todos los checks en verde (evento pull_request)**
+![Captura - GitHub Actions PR](img/09-gha-pr.png)
+
+**9.5 Jenkins: configuración del pipeline job (Pipeline script from SCM)**
 ![Captura - Jenkins configuración](img/04-jenkins-config.png)
 
-**9.5 Jenkins: Stage View / Pipeline Graph con todos los stages**
+**9.6 Jenkins: Stage View / Pipeline Graph con todos los stages**
 ![Captura - Jenkins pipeline](img/05-jenkins-stages.png)
 
-**9.6 Jenkins: salida de consola (Trivy y push)**
+**9.7 Jenkins: salida de consola (Trivy y push)**
 ![Captura - Jenkins consola](img/06-jenkins-console.png)
 
-**9.7 DockerHub: imagen publicada con tags versionados**
+**9.8 DockerHub: imagen publicada con tags versionados**
 ![Captura - DockerHub tags](img/07-dockerhub-tags.png)
 
-**9.8 Aplicación desplegada respondiendo `/api/v1/info`**
+**9.9 Aplicación desplegada respondiendo `/api/v1/info`**
 ![Captura - App desplegada](img/08-app-running.png)
 
 ## 10. Preparación para las fases 2 y 3
