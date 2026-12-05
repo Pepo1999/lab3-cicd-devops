@@ -223,7 +223,7 @@ Principios: no hay secretos en Git (`.gitignore` excluye `.env`, `kubeconfig*` y
 
 ## 9. Evidencias
 
-> Reemplazar cada placeholder por la captura real guardada en `docs/img/`.
+> Capturas reales de las ejecuciones: GitHub Actions (CI) y Jenkins build #6 (CD), con publicación en DockerHub y despliegue en Docker Compose.
 
 **9.1 GitHub Actions: lista de ejecuciones automáticas (push y PR)**
 ![Captura - GitHub Actions ejecuciones](img/01-gha-runs.png)
@@ -243,8 +243,14 @@ Principios: no hay secretos en Git (`.gitignore` excluye `.env`, `kubeconfig*` y
 **9.6 Jenkins: Stage View / Pipeline Graph con todos los stages**
 ![Captura - Jenkins pipeline](img/05-jenkins-stages.png)
 
-**9.7 Jenkins: salida de consola (Trivy y push)**
-![Captura - Jenkins consola](img/06-jenkins-console.png)
+**9.7 Jenkins: stage Push to Registry (`Login Succeeded` y push de los tags `6-b6e8d79` y `dev-latest`)**
+![Captura - Jenkins push](img/06-jenkins-console.png)
+
+**9.7.1 Jenkins: stage Security Scan (reporte de Trivy, HIGH/CRITICAL)**
+![Captura - Jenkins Trivy](img/06b-jenkins-trivy.png)
+
+**9.7.2 Jenkins: stage Deploy (Docker Compose levanta `lab3-dev-app-1`)**
+![Captura - Jenkins deploy](img/06c-jenkins-deploy.png)
 
 **9.8 DockerHub: imagen publicada con tags versionados**
 ![Captura - DockerHub tags](img/07-dockerhub-tags.png)
