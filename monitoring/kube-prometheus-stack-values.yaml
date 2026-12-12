@@ -1,0 +1,81 @@
+# =============================================================================
+# kube-prometheus-stack (Prometheus Operator + Prometheus + Alertmanager +
+# Grafana + kube-state-metrics + node-exporter), ajustado para el Kubernetes
+# de Docker Desktop en un equipo de 16 GB.
+#
+#   helm repo add prometheus-community https://prometheus-community.github.io/helm-charts
+#   helm upgrade --install monitoring prometheus-community/kube-prometheus-stack \
+#     -n monitoring --create-namespace -f monitoring/kube-prometheus-stack-values.yaml
+# =============================================================================
+
+# --- Grafana: dashboards y visualización -------------------------------------
+grafana:
+  service:
+    type: NodePort
+    nodePort: 30030            # http://localhost:30030
+  defaultDashboardsTimezone: America/Bogota
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard   # carga automática de ConfigMaps con esta etiqueta
+      labelValue: "1"
+      searchNamespace: ALL
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 384Mi }
+
+# --- Prometheus: recolección de métricas -------------------------------------
+prometheus:
+  service:
+    type: NodePort
+    nodePort: 30090            # http://localhost:30090
+  prometheusSpec:
+    scrapeInterval: 15s
+    evaluationInterval: 15s
+    retention: 3d
+    # Descubrir ServiceMonitors y PrometheusRules de cualquier namespace,
+    # sin exigir la etiqueta "release" del chart
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 100m, memory: 400Mi }
+      limits: { memory: 1Gi }
+
+# --- Alertmanager: gestión de alertas ----------------------------------------
+alertmanager:
+  alertmanagerSpec:
+    resources:
+      requests: { cpu: 10m, memory: 32Mi }
+      limits: { memory: 128Mi }
+
+# --- Exporters ---------------------------------------------------------------
+kube-state-metrics:            # estado de pods, deployments, réplicas...
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+
+prometheus-node-exporter:      # CPU / memoria / disco del nodo
+  hostRootFsMount:
+    enabled: false             # Docker Desktop no permite montar / con propagación
+  resources:
+    requests: { cpu: 10m, memory: 24Mi }
+    limits: { memory: 64Mi }
+
+# --- Componentes del plano de control no expuestos en Docker Desktop ----------
+# (evita targets caídos y alertas falsas)
+kubeEtcd:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeProxy:
+  enabled: false
+defaultRules:
+  rules:
+    etcd: false
+    kubeControllerManager: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    kubeProxy: false

@@ -1,5 +1,7 @@
-# Levanta Jenkins local:  docker compose -f jenkins/docker-compose.yml up -d --build
-# UI: http://localhost:8080
+# Entorno local de CI/CD: Jenkins + SonarQube
+#   docker compose -f jenkins/docker-compose.yml up -d --build
+#   Jenkins:   http://localhost:8080
+#   SonarQube: http://localhost:9000  (primer acceso: admin / admin)
 services:
   jenkins:
     build: .
@@ -13,7 +15,40 @@ services:
     volumes:
       - jenkins_home:/var/jenkins_home
       - /var/run/docker.sock:/var/run/docker.sock
+    # Permite que kubectl (dentro de Jenkins) llegue al API server del
+    # Kubernetes de Docker Desktop usando el nombre del certificado.
+    extra_hosts:
+      - "kubernetes.docker.internal:host-gateway"
+    networks:
+      - cicd
     restart: unless-stopped
+
+  sonarqube:
+    image: sonarqube:community
+    container_name: sonarqube-lab3
+    ports:
+      - "9000:9000"
+    environment:
+      # Docker Desktop/WSL2 no permite subir vm.max_map_count de forma sencilla:
+      # se desactivan los bootstrap checks y mmap del Elasticsearch embebido.
+      SONAR_ES_BOOTSTRAP_CHECKS_DISABLE: "true"
+      SONAR_SEARCH_JAVAADDITIONALOPTS: "-Dnode.store.allow_mmap=false"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+    # Ajustado para equipos de 16 GB
+    mem_limit: 3g
+    networks:
+      - cicd
+    restart: unless-stopped
+
+networks:
+  cicd:
+    name: cicd-net
 
 volumes:
   jenkins_home:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:

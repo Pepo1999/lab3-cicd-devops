@@ -1,0 +1,17 @@
+# ServiceMonitor (CRD de Prometheus Operator): indica a Prometheus que haga
+# scraping de /metrics en el puerto "http" del Service cada 15 segundos.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: lab3-cicd-devops
+  labels:
+    app.kubernetes.io/name: lab3-cicd-devops
+    app.kubernetes.io/part-of: lab3
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: lab3-cicd-devops
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 15s

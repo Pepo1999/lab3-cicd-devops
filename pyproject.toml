@@ -12,7 +12,7 @@
 # Nombre identificador del proyecto (el mismo del repositorio)
 name = "lab3-cicd-devops"
 # Versión semántica: MAYOR.MENOR.PARCHE
-version = "1.0.0"
+version = "2.0.0"
 # Descripción corta de qué es el proyecto
 description = "Aplicación web Flask para el laboratorio de pipelines CI/CD"
 # Versión mínima de Python soportada (por la sintaxis "dict | None" del código)
@@ -43,6 +43,8 @@ source = ["src"]
 # Cobertura de ramas: además de las líneas, verifica que se prueben ambos caminos
 # de cada if/else (p. ej., título válido Y título vacío)
 branch = true
+# Rutas relativas en coverage.xml para que SonarQube encuentre los archivos (fase 2)
+relative_files = true
 
 # -----------------------------------------------------------------------------
 # [tool.coverage.report] Cómo se REPORTA y evalúa la cobertura

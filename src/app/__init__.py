@@ -4,6 +4,7 @@ import os
 
 from flask import Flask, jsonify
 
+from .metrics import init_metrics
 from .routes import bp
 
 
@@ -24,6 +25,9 @@ def create_app(config: dict | None = None) -> Flask:
 
     # Registrar el blueprint de rutas
     app.register_blueprint(bp)
+
+    # Exponer métricas Prometheus en /metrics (fase 2: monitoreo)
+    init_metrics(app)
 
     # Manejar errores 404 con una respuesta JSON
     @app.errorhandler(404)

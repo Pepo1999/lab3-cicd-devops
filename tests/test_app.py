@@ -58,3 +58,17 @@ def test_unknown_route_returns_json_404(client):
     response = client.get("/no-existe")
     assert response.status_code == 404
     assert response.get_json() == {"error": "not found"}
+
+
+def test_metrics_endpoint_exposes_prometheus_metrics(client):
+    client.get("/api/v1/info")
+    client.post("/api/v1/tasks", json={"title": "Monitorear la app"})
+
+    response = client.get("/metrics")
+    body = response.get_data(as_text=True)
+
+    assert response.status_code == 200
+    assert "flask_http_request_total" in body
+    assert "flask_http_request_duration_seconds_bucket" in body
+    assert "app_tasks_created_total 1.0" in body
+    assert 'version="1.0.0-test"' in body

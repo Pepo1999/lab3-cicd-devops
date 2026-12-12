@@ -10,7 +10,31 @@ Aplicación web en **Python + Flask** con dos pipelines:
 - **CI** con **GitHub Actions**: lint, pruebas con cobertura, build de imagen y análisis de seguridad en cada `push` y `pull_request`.
 - **CD** con **Jenkins**: build, escaneo de seguridad, publicación en **DockerHub** y despliegue agnóstico en **Docker Compose** o **Kubernetes**.
 
-> Laboratorio técnico 3, fase 1 del proyecto DevOps (ABP). Las fases 2 (Kubernetes + seguridad) y 3 (monitoreo) parten de esta base.
+> Proyecto DevOps (ABP). **Fase 1** (tag `fase-1`): estructura de pipelines CI/CD. **Fase 2** (actual): despliegue en Kubernetes con seguridad (SonarQube, Snyk, Trivy, CodeQL) y monitoreo (Prometheus + Grafana con alertas).
+
+## Fase 2: DevSecOps y monitoreo
+
+| Capa | Herramienta | Dónde se integra |
+|---|---|---|
+| Análisis estático (SAST) | **SonarQube** + quality gate | Stage `SonarQube Analysis` del `Jenkinsfile` |
+| Dependencias e imagen (SCA) | **Snyk** | Job `snyk` de `ci.yml` y app.snyk.io (`snyk monitor`) |
+| Imagen de contenedor | **Trivy** | Stage `Security Scan` del `Jenkinsfile` |
+| SAST GitHub | **CodeQL** | Job `codeql` de `ci.yml` |
+| Métricas | **Prometheus** (kube-prometheus-stack) + `/metrics` de la app | `k8s/servicemonitor.yaml`, `monitoring/` |
+| Dashboards y alertas | **Grafana** + PrometheusRule | `monitoring/grafana-dashboard-lab3.yaml`, `monitoring/prometheus-rules-lab3.yaml` |
+| Orquestación | **Kubernetes** (Docker Desktop) | `k8s/`, stage `Deploy` |
+
+- 🧭 [Guía paso a paso fase 2](docs/fase-2/guia-paso-a-paso.md)
+- 📘 [Documentación técnica fase 2](docs/fase-2/documentacion-tecnica.md)
+- 🛡️ [Informe de seguridad](docs/fase-2/informe-seguridad.md)
+
+| URL local | Servicio |
+|---|---|
+| http://localhost:30080 | App en Kubernetes (namespace `lab3-dev`) |
+| http://localhost:30030 | Grafana |
+| http://localhost:30090 | Prometheus |
+| http://localhost:9000 | SonarQube |
+| http://localhost:8080 | Jenkins |
 
 ---
 
@@ -51,10 +75,14 @@ lab3-cicd-devops/
 ├── Jenkinsfile                # Pipeline CD (Jenkins)
 ├── Dockerfile                 # Imagen multi-stage: builder · test · runtime
 ├── docker-compose.yml         # Despliegue con Compose (target agnóstico)
-├── k8s/                       # Manifiestos base de Kubernetes
+├── k8s/                       # Manifiestos de Kubernetes
 │   ├── deployment.yaml
-│   └── service.yaml
-├── jenkins/                   # Jenkins local en Docker para el laboratorio
+│   ├── service.yaml           #   NodePort 30080
+│   └── servicemonitor.yaml    #   scraping de /metrics por Prometheus
+├── monitoring/                # Prometheus + Grafana (Helm values, dashboard, alertas)
+├── scripts/                   # instalar-monitoreo.sh, generar-trafico.sh
+├── sonar-project.properties   # Configuración de SonarQube
+├── jenkins/                   # Jenkins + SonarQube locales en Docker
 │   ├── Dockerfile
 │   └── docker-compose.yml
 ├── src/                       # Código fuente
@@ -80,6 +108,7 @@ lab3-cicd-devops/
 | GET | `/ready` | Readiness probe |
 | GET | `/api/v1/info` | Nombre, versión (tag de imagen) y entorno |
 | GET | `/api/v1/tasks` | Lista las tareas en memoria |
+| GET | `/metrics` | Métricas Prometheus (HTTP, latencia, `app_info`, `app_tasks_created_total`) |
 | POST | `/api/v1/tasks` | Crea una tarea: `{"title": "..."}` |
 
 ## Ejecución local

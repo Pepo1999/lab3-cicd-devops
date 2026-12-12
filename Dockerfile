@@ -25,7 +25,8 @@ RUN pip install -r requirements-dev.txt
 COPY pyproject.toml .
 COPY src/ src/
 COPY tests/ tests/
-RUN ruff check . && pytest --cov --cov-report=term-missing
+# coverage.xml queda en la imagen para que Jenkins lo extraiga y lo envíe a SonarQube
+RUN ruff check . && pytest --cov --cov-report=term-missing --cov-report=xml:/build/coverage.xml
 
 # ---------- Etapa 3: runtime (imagen publicada) ----------
 FROM python:${PYTHON_VERSION}-slim AS runtime
@@ -39,6 +40,13 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PATH="/opt/venv/bin:${PATH}" \
     APP_VERSION=${APP_VERSION} \
     PORT=5000
+
+# Remediación de hallazgos de Trivy/Snyk (fase 2): parches de seguridad del SO base
+# (openssl, zstd...) y setuptools >= 78.1.1 (CVE-2025-47273) en el Python del sistema
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --upgrade pip "setuptools>=78.1.1"
 
 # Usuario sin privilegios con UID numérico (requerido por runAsNonRoot en Kubernetes)
 RUN groupadd --system --gid 10001 app \
@@ -54,4 +62,6 @@ EXPOSE 5000
 HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
     CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:5000/health', timeout=2)" || exit 1
 
-CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "2", "--access-logfile", "-", "wsgi:app"]
+# 1 proceso con 4 hilos: las métricas Prometheus viven en memoria del proceso,
+# así /metrics refleja todo el tráfico del pod (la escala se hace con réplicas)
+CMD ["gunicorn", "--bind", "0.0.0.0:5000", "--workers", "1", "--threads", "4", "--access-logfile", "-", "wsgi:app"]

@@ -1,5 +1,5 @@
-# Deployment base. El Jenkinsfile reemplaza IMAGE_PLACEHOLDER y ENV_PLACEHOLDER
-# en el stage Deploy (target "kubernetes").
+# Deployment de la aplicación. El Jenkinsfile reemplaza IMAGE_PLACEHOLDER y
+# ENV_PLACEHOLDER en el stage Deploy (target "kubernetes").
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -22,10 +22,7 @@ spec:
     metadata:
       labels:
         app.kubernetes.io/name: lab3-cicd-devops
-      annotations:
-        # Preparado para la fase 3 (monitoreo)
-        prometheus.io/scrape: "false"
-        prometheus.io/port: "5000"
+        app.kubernetes.io/part-of: lab3
     spec:
       securityContext:
         runAsNonRoot: true

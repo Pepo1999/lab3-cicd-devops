@@ -64,4 +64,5 @@ def create_task():
 
     task = {"id": len(_tasks()) + 1, "title": title, "done": False}
     _tasks().append(task)
+    current_app.extensions["tasks_created_counter"].inc()
     return jsonify(task), 201

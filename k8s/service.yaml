@@ -1,14 +1,18 @@
+# Service NodePort: en Docker Desktop el nodePort queda disponible en localhost.
+# dev -> 30080 (Jenkins lo cambia a 30081 en qa y 30082 en prod).
 apiVersion: v1
 kind: Service
 metadata:
   name: lab3-cicd-devops
   labels:
     app.kubernetes.io/name: lab3-cicd-devops
+    app.kubernetes.io/part-of: lab3
 spec:
-  type: ClusterIP
+  type: NodePort
   selector:
     app.kubernetes.io/name: lab3-cicd-devops
   ports:
     - name: http
       port: 80
       targetPort: http
+      nodePort: 30080

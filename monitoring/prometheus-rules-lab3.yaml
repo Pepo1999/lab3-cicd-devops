@@ -1,0 +1,71 @@
+# Alertas básicas de la aplicación (PrometheusRule, CRD de Prometheus Operator).
+# Prometheus las evalúa cada 15 s; se ven en Grafana > Alerting > Alert rules
+# (sección "Data source-managed") y en Prometheus > Alerts.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: lab3-cicd-devops-alerts
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/part-of: lab3
+spec:
+  groups:
+    - name: lab3-cicd-devops.rules
+      rules:
+        - alert: Lab3AppDown
+          expr: sum by (namespace) (up{job="lab3-cicd-devops"}) == 0
+          for: 1m
+          labels:
+            severity: critical
+          annotations:
+            summary: "lab3-cicd-devops sin réplicas disponibles en {{ $labels.namespace }}"
+            description: "Prometheus no puede recolectar métricas de ningún pod de la app desde hace 1 minuto."
+
+        - alert: Lab3TargetMissing
+          expr: absent(up{job="lab3-cicd-devops"})
+          for: 2m
+          labels:
+            severity: critical
+          annotations:
+            summary: "No hay targets de lab3-cicd-devops"
+            description: "No existe ningún pod de la app siendo monitoreado (¿deployment escalado a 0 o eliminado?)."
+
+        - alert: Lab3HighErrorRate
+          expr: |
+            100 * sum by (namespace) (rate(flask_http_request_total{job="lab3-cicd-devops", status=~"5.."}[5m]))
+              / clamp_min(sum by (namespace) (rate(flask_http_request_total{job="lab3-cicd-devops"}[5m])), 0.001) > 5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Más del 5 % de errores 5xx en {{ $labels.namespace }}"
+            description: "Tasa de error actual: {{ $value | printf \"%.1f\" }} %."
+
+        - alert: Lab3HighLatencyP95
+          expr: |
+            histogram_quantile(0.95, sum by (namespace, le) (rate(flask_http_request_duration_seconds_bucket{job="lab3-cicd-devops"}[5m]))) > 0.5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Latencia p95 mayor a 500 ms en {{ $labels.namespace }}"
+            description: "p95 actual: {{ $value | printf \"%.3f\" }} s."
+
+        - alert: Lab3PodRestarting
+          expr: increase(kube_pod_container_status_restarts_total{namespace=~"lab3-.*", container="app"}[10m]) > 2
+          labels:
+            severity: warning
+          annotations:
+            summary: "El pod {{ $labels.pod }} se reinició más de 2 veces en 10 minutos"
+            description: "Posible CrashLoop: revisar logs con kubectl logs -n {{ $labels.namespace }} {{ $labels.pod }}."
+
+        - alert: Lab3HighMemory
+          expr: |
+            max by (namespace, pod) (container_memory_working_set_bytes{namespace=~"lab3-.*", container="app"})
+              / max by (namespace, pod) (kube_pod_container_resource_limits{namespace=~"lab3-.*", container="app", resource="memory"}) > 0.8
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "El pod {{ $labels.pod }} usa más del 80 % de su límite de memoria"
+            description: "Uso actual: {{ $value | humanizePercentage }} del límite."

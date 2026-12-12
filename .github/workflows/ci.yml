@@ -1,8 +1,10 @@
 # ---------------------------------------------------------------------------
 # Pipeline de Integración Continua (CI) - lab3-cicd-devops
 # Se ejecuta en cada push / pull request sobre main y develop.
-# Flujo: lint -> test (matriz de versiones) -> docker-build (+ smoke test)
-#        codeql corre en paralelo como análisis de seguridad del código.
+# Flujo: lint -> test (matriz) -> docker-build (+ smoke test y /metrics)
+#        lint -> snyk (SCA de dependencias + escaneo de la imagen)
+#        k8s-validate y codeql corren en paralelo.
+# Secreto requerido: SNYK_TOKEN (Settings > Secrets and variables > Actions)
 # ---------------------------------------------------------------------------
 name: CI
 
@@ -129,7 +131,10 @@ jobs:
         run: |
           docker run -d --name app -p 5000:5000 ${{ env.IMAGE_NAME }}:ci-${{ github.sha }}
           for i in $(seq 1 15); do
-            if curl -fsS http://localhost:5000/health; then echo; echo "Smoke test OK"; exit 0; fi
+            if curl -fsS http://localhost:5000/health; then
+              echo; curl -fsS http://localhost:5000/metrics | grep -m1 app_info
+              echo "Smoke test OK"; exit 0
+            fi
             sleep 2
           done
           echo "La aplicación no respondió en /health"; docker logs app; exit 1
@@ -139,7 +144,110 @@ jobs:
         run: docker rm -f app || true
 
   # ---------------------------------------------------------------------------
-  # 4. (Opcional) Análisis de seguridad del código con CodeQL - SAST
+  # 4. Snyk: vulnerabilidades en dependencias (SCA) y en la imagen Docker
+  #    - Dependencias: el job FALLA si hay vulnerabilidades HIGH o CRITICAL.
+  #    - Imagen: se reporta (los hallazgos del SO base se gestionan en el informe).
+  #    - En main, "snyk monitor" guarda un snapshot en app.snyk.io (monitoreo continuo).
+  # ---------------------------------------------------------------------------
+  snyk:
+    name: Snyk (dependencias + contenedor)
+    runs-on: ubuntu-latest
+    needs: lint
+    permissions:
+      contents: read
+      security-events: write # publicar SARIF en la pestaña Security
+    env:
+      SNYK_TOKEN: ${{ secrets.SNYK_TOKEN }}
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v7
+
+      - name: Configurar Python ${{ env.PYTHON_VERSION }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Instalar dependencias de producción
+        run: pip install -r requirements.txt
+
+      - name: Instalar Snyk CLI
+        run: npm install -g snyk
+
+      - name: Snyk - dependencias Python (SCA)
+        run: |
+          mkdir -p snyk-results
+          snyk test --file=requirements.txt --package-manager=pip \
+            --severity-threshold=high \
+            --json-file-output=snyk-results/deps.json \
+            --sarif-file-output=snyk-results/deps.sarif
+
+      - name: Construir imagen para escaneo
+        if: always()
+        run: docker build --target runtime -t ${{ env.IMAGE_NAME }}:snyk .
+
+      - name: Snyk - imagen de contenedor
+        if: always()
+        continue-on-error: true
+        run: |
+          snyk container test ${{ env.IMAGE_NAME }}:snyk --file=Dockerfile \
+            --severity-threshold=high \
+            --json-file-output=snyk-results/container.json \
+            --sarif-file-output=snyk-results/container.sarif
+
+      - name: Snyk monitor (snapshot en app.snyk.io)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        continue-on-error: true
+        run: |
+          snyk monitor --file=requirements.txt --package-manager=pip --project-name=lab3-cicd-devops-deps
+          snyk container monitor ${{ env.IMAGE_NAME }}:snyk --file=Dockerfile --project-name=lab3-cicd-devops-image
+
+      - name: Publicar resultados (dependencias) en Security
+        if: always() && hashFiles('snyk-results/deps.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: snyk-results/deps.sarif
+          category: snyk-dependencias
+
+      - name: Publicar resultados (contenedor) en Security
+        if: always() && hashFiles('snyk-results/container.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: snyk-results/container.sarif
+          category: snyk-contenedor
+
+      - name: Subir reportes de Snyk
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: snyk-reports
+          path: snyk-results/
+          retention-days: 30
+
+  # ---------------------------------------------------------------------------
+  # 5. Validación de manifiestos Kubernetes y monitoreo (kubeconform)
+  # ---------------------------------------------------------------------------
+  k8s-validate:
+    name: Validar manifiestos Kubernetes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v7
+
+      - name: Instalar kubeconform
+        run: |
+          curl -fsSL https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz \
+            | tar -xz -C /usr/local/bin kubeconform
+
+      - name: Validar esquemas
+        # -ignore-missing-schemas: ServiceMonitor/PrometheusRule son CRDs del Prometheus Operator
+        run: |
+          kubeconform -strict -summary -ignore-missing-schemas \
+            k8s/*.yaml monitoring/grafana-dashboard-lab3.yaml monitoring/prometheus-rules-lab3.yaml
+
+  # ---------------------------------------------------------------------------
+  # 6. Análisis de seguridad del código con CodeQL - SAST
   # ---------------------------------------------------------------------------
   codeql:
     name: CodeQL (SAST)
