@@ -61,7 +61,7 @@ spec:
 
         - alert: Lab3HighMemory
           expr: |
-            max by (namespace, pod) (container_memory_working_set_bytes{namespace=~"lab3-.*", container="app"})
+            max by (namespace, pod) (container_memory_working_set_bytes{namespace=~"lab3-.*", pod=~"lab3-cicd-devops.*", container=""})
               / max by (namespace, pod) (kube_pod_container_resource_limits{namespace=~"lab3-.*", container="app", resource="memory"}) > 0.8
           for: 5m
           labels:

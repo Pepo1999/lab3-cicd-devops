@@ -1,5 +1,6 @@
 # Dashboard de Grafana como código: el sidecar de Grafana carga automáticamente
 # los ConfigMaps con la etiqueta grafana_dashboard="1".
+# La fuente de datos se elige con la variable $datasource (detecta Prometheus).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -21,7 +22,7 @@ data:
       "timezone": "browser",
       "refresh": "10s",
       "schemaVersion": 39,
-      "version": 1,
+      "version": 3,
       "editable": true,
       "time": {
         "from": "now-30m",
@@ -30,12 +31,24 @@ data:
       "templating": {
         "list": [
           {
+            "name": "datasource",
+            "label": "Fuente de datos",
+            "type": "datasource",
+            "query": "prometheus",
+            "refresh": 1,
+            "hide": 0,
+            "current": {},
+            "regex": "",
+            "includeAll": false,
+            "multi": false
+          },
+          {
             "name": "namespace",
             "label": "Namespace",
             "type": "query",
             "datasource": {
               "type": "prometheus",
-              "uid": "prometheus"
+              "uid": "${datasource}"
             },
             "query": {
               "query": "label_values(kube_pod_info{namespace=~\"lab3-.*\"}, namespace)",
@@ -81,7 +94,7 @@ data:
           "type": "stat",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "Pods de la app en fase Running (kube-state-metrics).",
           "gridPos": {
@@ -95,7 +108,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "sum(kube_pod_status_phase{namespace=~\"$namespace\", pod=~\"lab3-cicd-devops.*\", phase=\"Running\"})",
               "legendFormat": "",
@@ -141,7 +154,7 @@ data:
           "type": "stat",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "",
           "gridPos": {
@@ -155,7 +168,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "sum(kube_deployment_status_replicas_available{namespace=~\"$namespace\", deployment=\"lab3-cicd-devops\"})",
               "legendFormat": "disponibles",
@@ -165,7 +178,7 @@ data:
               "refId": "B",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "sum(kube_deployment_spec_replicas{namespace=~\"$namespace\", deployment=\"lab3-cicd-devops\"})",
               "legendFormat": "deseadas",
@@ -203,7 +216,7 @@ data:
           "type": "stat",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "Pods de los que Prometheus recolecta /metrics.",
           "gridPos": {
@@ -217,7 +230,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "sum(up{job=\"lab3-cicd-devops\", namespace=~\"$namespace\"})",
               "legendFormat": "",
@@ -259,7 +272,7 @@ data:
           "type": "stat",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "",
           "gridPos": {
@@ -273,7 +286,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "sum(increase(kube_pod_container_status_restarts_total{namespace=~\"$namespace\", container=\"app\"}[1h])) or vector(0)",
               "legendFormat": "",
@@ -319,7 +332,7 @@ data:
           "type": "stat",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "Etiqueta version de app_info (tag de imagen inyectado por Jenkins).",
           "gridPos": {
@@ -333,7 +346,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "max by (version) (app_info{namespace=~\"$namespace\"})",
               "legendFormat": "{{version}}",
@@ -384,9 +397,9 @@ data:
           "type": "timeseries",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
-          "description": "cAdvisor (kubelet): núcleos de CPU usados por cada pod.",
+          "description": "cAdvisor (kubelet), cgroup del pod. En Docker Desktop las métricas llegan a nivel de pod (sin etiqueta container).",
           "gridPos": {
             "x": 0,
             "y": 6,
@@ -398,9 +411,9 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
-              "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", container=\"app\"}[2m]))",
+              "expr": "sum by (pod) (rate(container_cpu_usage_seconds_total{namespace=~\"$namespace\", pod=~\"lab3-cicd-devops.*\", container=\"\"}[2m]))",
               "legendFormat": "{{pod}}",
               "range": true
             },
@@ -408,7 +421,7 @@ data:
               "refId": "B",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "max(kube_pod_container_resource_limits{namespace=~\"$namespace\", container=\"app\", resource=\"cpu\"})",
               "legendFormat": "límite",
@@ -446,9 +459,9 @@ data:
           "type": "timeseries",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
-          "description": "",
+          "description": "cAdvisor (kubelet), cgroup del pod. En Docker Desktop las métricas llegan a nivel de pod (sin etiqueta container).",
           "gridPos": {
             "x": 12,
             "y": 6,
@@ -460,9 +473,9 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
-              "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", container=\"app\"})",
+              "expr": "sum by (pod) (container_memory_working_set_bytes{namespace=~\"$namespace\", pod=~\"lab3-cicd-devops.*\", container=\"\"})",
               "legendFormat": "{{pod}}",
               "range": true
             },
@@ -470,7 +483,7 @@ data:
               "refId": "B",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "max(kube_pod_container_resource_limits{namespace=~\"$namespace\", container=\"app\", resource=\"memory\"})",
               "legendFormat": "límite",
@@ -521,7 +534,7 @@ data:
           "type": "timeseries",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "",
           "gridPos": {
@@ -535,7 +548,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "sum by (status) (rate(flask_http_request_total{namespace=~\"$namespace\"}[1m]))",
               "legendFormat": "HTTP {{status}}",
@@ -573,7 +586,7 @@ data:
           "type": "timeseries",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "",
           "gridPos": {
@@ -587,7 +600,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "histogram_quantile(0.5, sum by (le) (rate(flask_http_request_duration_seconds_bucket{namespace=~\"$namespace\"}[5m])))",
               "legendFormat": "p50",
@@ -597,7 +610,7 @@ data:
               "refId": "B",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "histogram_quantile(0.95, sum by (le) (rate(flask_http_request_duration_seconds_bucket{namespace=~\"$namespace\"}[5m])))",
               "legendFormat": "p95",
@@ -607,7 +620,7 @@ data:
               "refId": "C",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "histogram_quantile(0.99, sum by (le) (rate(flask_http_request_duration_seconds_bucket{namespace=~\"$namespace\"}[5m])))",
               "legendFormat": "p99",
@@ -645,7 +658,7 @@ data:
           "type": "stat",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "",
           "gridPos": {
@@ -659,7 +672,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "100 * sum(rate(flask_http_request_total{namespace=~\"$namespace\", status=~\"5..\"}[5m])) / clamp_min(sum(rate(flask_http_request_total{namespace=~\"$namespace\"}[5m])), 0.001)",
               "legendFormat": "",
@@ -706,7 +719,7 @@ data:
           "type": "stat",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "",
           "gridPos": {
@@ -720,7 +733,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "sum(rate(flask_http_request_total{namespace=~\"$namespace\", status=~\"4..\"}[5m])) or vector(0)",
               "legendFormat": "",
@@ -763,7 +776,7 @@ data:
           "type": "stat",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "",
           "gridPos": {
@@ -777,7 +790,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "sum(app_tasks_created_total{namespace=~\"$namespace\"})",
               "legendFormat": "",
@@ -815,7 +828,7 @@ data:
           "type": "bargauge",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "",
           "gridPos": {
@@ -829,7 +842,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "sum by (endpoint) (increase(flask_http_request_total{namespace=~\"$namespace\"}[5m]))",
               "legendFormat": "{{endpoint}}",
@@ -861,7 +874,7 @@ data:
           "type": "table",
           "datasource": {
             "type": "prometheus",
-            "uid": "prometheus"
+            "uid": "${datasource}"
           },
           "description": "",
           "gridPos": {
@@ -875,7 +888,7 @@ data:
               "refId": "A",
               "datasource": {
                 "type": "prometheus",
-                "uid": "prometheus"
+                "uid": "${datasource}"
               },
               "expr": "max by (pod, phase) (kube_pod_status_phase{namespace=~\"$namespace\"}) == 1",
               "legendFormat": "",
